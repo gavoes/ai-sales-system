@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>LiveMaker</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#0a0a0b;color:#fff;min-height:100vh;display:grid;place-items:center;padding:24px}.card{width:min(100%,480px);background:#17171a;border:1px solid #2c2c31;border-radius:28px;padding:24px;box-shadow:0 20px 70px #0008}.icon{font-size:54px;text-align:center}.title{text-align:center;font-size:34px;font-weight:800;margin:8px 0 5px}.sub{text-align:center;color:#a6a6ad;line-height:1.35;margin:0 0 22px}.drop{border:1.5px dashed #55555f;border-radius:20px;padding:30px 16px;text-align:center;background:#111114}.drop input{display:none}.pick,.make,.share{display:block;width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:700;margin-top:12px}.pick{background:#fff;color:#111}.make{background:#0a84ff;color:white}.share{background:#2c2c31;color:white}.make:disabled,.share:disabled{opacity:.4}.video{width:100%;margin-top:18px;border-radius:18px;display:none;background:#000}.status{font-size:14px;color:#aaa;text-align:center;min-height:20px;margin-top:14px}.fine{font-size:12px;color:#74747c;line-height:1.4;margin-top:18px;text-align:center}.files{display:none;margin-top:14px;gap:10px}.files a{display:block;text-decoration:none;text-align:center;color:white;background:#2c2c31;border-radius:14px;padding:12px;font-weight:600}.badge{display:inline-block;background:#222228;padding:6px 10px;border-radius:99px;color:#b7b7bf;font-size:12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="icon">◉</div>
+<div class="title">LiveMaker</div>
+<p class="sub">Pick a video on your iPhone. LiveMaker creates the still image + movie pair used by a Live Photo.</p>
+<div class="drop">
+<div class="badge">Runs on your phone</div>
+<div>No upload. Your video stays on-device.</div>
+<label class="pick" for="file">Choose Video</label>
+<input id="file" type="file" accept="video/*" />
+</div>
+<video id="video" class="video" controls playsinline></video>
+<button id="make" class="make" disabled>Create Live Photo Files</button>
+<button id="share" class="share" disabled>Share Files</button>
+<div class="files" id="files"><a id="photoLink">Save Key Photo</a><a id="videoLink">Save Video</a></div>
+<div id="status" class="status">Choose a video to begin.</div>
+<p class="fine">iOS browsers cannot directly register a paired image + movie as a native Live Photo in Photos. This tool prepares the two source files and opens the iPhone share sheet. If Photos imports them separately, an iOS app is required for the final pairing step.</p>
+</main>
+<script>
+const f=document.querySelector('#file'),v=document.querySelector('#video'),m=document.querySelector('#make'),s=document.querySelector('#share'),st=document.querySelector('#status'),files=document.querySelector('#files'),pl=document.querySelector('#photoLink'),vl=document.querySelector('#videoLink');
+let srcFile,photoBlob,videoBlob;
+f.addEventListener('change',()=>{srcFile=f.files?.[0];if(!srcFile)return;v.src=URL.createObjectURL(srcFile);v.style.display='block';m.disabled=false;s.disabled=true;files.style.display='none';st.textContent='Video ready.'});
+function seek(t){return new Promise((res,rej)=>{const done=()=>{v.removeEventListener('seeked',done);res()};v.addEventListener('seeked',done,{once:true});v.currentTime=t;setTimeout(()=>res(),1800)})}
+m.addEventListener('click',async()=>{if(!srcFile)return;m.disabled=true;st.textContent='Creating files…';try{await new Promise(r=>{if(v.readyState>=1)r();else v.onloadedmetadata=r});const t=Math.max(0,Math.min(v.duration/2||0,Math.max(0,(v.duration||0)-.05)));await seek(t);const c=document.createElement('canvas');c.width=v.videoWidth||1080;c.height=v.videoHeight||1920;c.getContext('2d').drawImage(v,0,0,c.width,c.height);photoBlob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));videoBlob=srcFile;const purl=URL.createObjectURL(photoBlob),vurl=URL.createObjectURL(videoBlob);pl.href=purl;pl.download='IMG_LIVE_KEY.jpg';vl.href=vurl;vl.download=srcFile.name||'IMG_LIVE.mov';files.style.display='grid';s.disabled=false;st.textContent='Done. Tap Share Files.'}catch(e){st.textContent='Could not process this video.'}finally{m.disabled=false}});
+s.addEventListener('click',async()=>{if(!photoBlob||!videoBlob)return;const photo=new File([photoBlob],'IMG_LIVE_KEY.jpg',{type:'image/jpeg'});const movie=new File([videoBlob],srcFile.name||'IMG_LIVE.mov',{type:srcFile.type||'video/quicktime'});if(navigator.canShare&&navigator.canShare({files:[photo,movie]})){try{await navigator.share({files:[photo,movie],title:'Live Photo files'});st.textContent='Share sheet opened.';return}catch(e){}}st.textContent='Use the two Save buttons below.'});
+</script>
+</body>
+</html>
